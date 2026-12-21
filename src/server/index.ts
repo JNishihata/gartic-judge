@@ -22,6 +22,7 @@ app.get("/api/health", (c) => c.json({ ok: true }));
 app.route("/api/u", uploadRoutes);
 app.route("/api/admin", adminRoutes);
 app.all("/api/*", (c) => c.json({ error: "not found" }, 404));
+app.get("/", (c) => c.redirect("/admin"));
 mountPages(app);
 
 resumeInterruptedScoring();
