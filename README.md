@@ -98,6 +98,8 @@
 git clone <このリポジトリ> gartic-judge   # またはフォルダをコピー
 cd gartic-judge
 cp .env.example .env
+mkdir -p data
+sudo chown -R 1000:1000 data
 ```
 
 `.env` に `ANTHROPIC_API_KEY` と認証の設定（次の節）を書いてから起動します。
@@ -106,6 +108,7 @@ cp .env.example .env
 docker compose up -d --build
 ```
 - データ（SQLite・画像）は `./data` に保存されます。コンテナやサーバーを再起動しても消えません。
+- コンテナの中のアプリは uid 1000 のユーザーで動きます。`./data` の持ち主が root のままだと書き込めずに起動に失敗し、ブラウザでは Cloudflare の 502 エラーになります。`docker compose logs app` に `EACCES` と出ていたら、上の `chown` を実行して `docker compose up -d` し直してください。
 - アプリはホストの `127.0.0.1:8787` だけで待ち受けます（外には直接公開しません）。
 - 再起動したときに採点の途中だったアルバムは、自動で採点し直します。
 

@@ -13,15 +13,25 @@ interface Session {
 
 export function AdminGate({ page }: { page: "admin" | "present" | "print" }) {
   const [session, setSession] = useState<Session | null>(null);
+  const [unreachable, setUnreachable] = useState(false);
 
   const loadSession = useCallback(() => {
     api<Session>("/api/admin/session")
       .then(setSession)
-      .catch(() => setSession({ authMode: "none", loggedIn: false, needsSetup: true }));
+      .catch(() => setUnreachable(true));
   }, []);
 
   useEffect(loadSession, [loadSession]);
 
+  if (unreachable) {
+    return (
+      <div className="center-msg">
+        ログイン状態を確認できませんでした。ログインが必要です。
+        <br />
+        <button className="btn primary" onClick={() => location.reload()}>ページを再読み込み</button>
+      </div>
+    );
+  }
   if (!session) return <div className="center-msg">読み込み中…</div>;
   if (session.needsSetup) {
     return <div className="center-msg">認証が設定されていません。README の「認証の設定」を見て環境変数を設定してください。</div>;
