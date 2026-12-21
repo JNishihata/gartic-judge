@@ -92,6 +92,34 @@ try {
   }
   ok(state.totals.scored === 3, "3件とも採点が終わる");
 
+  const waitQueueEmpty = async () => {
+    for (let i = 0; i < 40; i++) {
+      state = (await req("GET", "/api/admin/state")).json;
+      if (state.totals.running + state.totals.queued === 0) break;
+      await sleep(200);
+    }
+  };
+  const allAlbums = () => state.teams.flatMap((t: any) => t.albums);
+
+  await req("PUT", "/api/admin/settings", { concurrency: 1 });
+  await req("POST", "/api/admin/score", { mode: "all" });
+  state = (await req("GET", "/api/admin/state")).json;
+  ok(state.totals.running === 1 && state.totals.queued === 2, "同時に1件ずつなら、1件採点中・2件待ちになる");
+  const queuedId = allAlbums().find((a: any) => a.score.status === "queued").id;
+  ok((await req("POST", "/api/admin/score/cancel", { ids: [queuedId] })).json.cancelled === 1, "待ちのアルバムを1件取り消せる");
+  ok((await req("POST", "/api/admin/score/cancel", { ids: "all" })).json.cancelled === 2, "採点中も含めて残りをすべて取り消せる");
+  await waitQueueEmpty();
+  ok(state.totals.running + state.totals.queued === 0 && allAlbums().every((a: any) => a.score.status === "done"), "取り消すと、前の点数がある状態に戻る");
+
+  await req("POST", "/api/admin/scoring/pause");
+  state = (await req("GET", "/api/admin/state")).json;
+  ok(state.scoringPaused === true, "緊急停止できる");
+  ok((await req("POST", "/api/admin/score", { mode: "pending" })).status === 409, "緊急停止中は採点を始められない");
+  await req("POST", "/api/admin/scoring/resume");
+  ok((await req("POST", "/api/admin/score", { mode: "ids", ids: [queuedId] })).json.queued === 1, "再開すると、また採点できる");
+  await waitQueueEmpty();
+  await req("PUT", "/api/admin/settings", { concurrency: 5 });
+
   const target = state.teams[1].albums[0];
   const edited = (await req("PUT", `/api/admin/albums/${target.id}/score`, { transfer: 50, drawing: 30, fun: 20, comment: "手で直したコメント", bestFrame: 2, bestMoment: "テスト" })).json;
   ok(edited.score.total === 100 && edited.score.edited, "点数とコメントを手で直せる");

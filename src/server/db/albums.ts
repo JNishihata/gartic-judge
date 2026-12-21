@@ -159,6 +159,14 @@ export function setScoreStatus(albumId: number, status: ScoreStatus, error: stri
   execute("UPDATE scores SET status = ?, error = ?, updated_at = ? WHERE album_id = ?", status, error, nowIso(), albumId);
 }
 
+export function restoreScoreStatus(albumId: number) {
+  execute(
+    "UPDATE scores SET status = CASE WHEN total IS NULL THEN 'idle' ELSE 'done' END, error = NULL, updated_at = ? WHERE album_id = ?",
+    nowIso(),
+    albumId,
+  );
+}
+
 export interface ScoreInput {
   transfer: number;
   drawing: number;

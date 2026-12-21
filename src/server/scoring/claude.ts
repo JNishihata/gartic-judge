@@ -32,10 +32,11 @@ function getClient() {
   return client;
 }
 
-export async function scoreWithClaude(albumId: number, model: string, effort: Effort) {
+export async function scoreWithClaude(albumId: number, model: string, effort: Effort, signal: AbortSignal) {
   const frames = albumsDb.listFrames(albumId);
   const request = await buildRequest(frames, model, effort);
-  const response = await send(request);
+  const response = await send(request, signal);
+  signal.throwIfAborted();
 
   if (response.stop_reason === "refusal") throw new Error("AIがこのアルバムの採点を辞退しました。手で点数を入力してください。");
   if (response.stop_reason === "max_tokens") throw new Error("AIの回答が途中で切れました。再試行してください。");
@@ -81,13 +82,13 @@ async function buildRequest(frames: albumsDb.FrameRecord[], model: string, effor
   return request;
 }
 
-async function send(request: MessageCreateParamsNonStreaming): Promise<BetaMessage> {
+async function send(request: MessageCreateParamsNonStreaming, signal: AbortSignal): Promise<BetaMessage> {
   try {
-    return await getClient().beta.messages.create(request);
+    return await getClient().beta.messages.create(request, { signal });
   } catch (e) {
     if (!(e instanceof Anthropic.BadRequestError) || !request.fallbacks) throw e;
     const { betas: _betas, fallbacks: _fallbacks, ...plain } = request;
-    return await getClient().beta.messages.create(plain);
+    return await getClient().beta.messages.create(plain, { signal });
   }
 }
 

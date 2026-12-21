@@ -76,6 +76,7 @@ export interface AdminState {
     errors: number;
   };
   uploadingCount: number;
+  scoringPaused: boolean;
 }
 
 export interface RankedTeam {

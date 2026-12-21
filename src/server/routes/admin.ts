@@ -2,12 +2,12 @@ import { Hono } from "hono";
 import { config } from "../config.ts";
 import { authMode, isAdmin, login, logout, requireAdmin } from "../auth.ts";
 import * as albumsDb from "../db/albums.ts";
-import { clampInt, getSettings, updateSettings } from "../db/settings.ts";
+import { clampInt, getSettings, isScoringPaused, updateSettings } from "../db/settings.ts";
 import { listTeamRecords, regenerateToken, setAccepting, setTeamCount } from "../db/teams.ts";
 import { countActiveUploads } from "../db/uploads.ts";
 import { addAlbumFromBuffer, deleteAlbum } from "../albums/service.ts";
 import { frameFilePath, removeAllImageFiles } from "../albums/files.ts";
-import { enqueueScoring, queueStats } from "../scoring/queue.ts";
+import { cancelAllScoring, cancelScoring, enqueueScoring, pauseScoring, queueStats, resumeScoring } from "../scoring/queue.ts";
 import { computeRanking } from "../ranking.ts";
 import { resultsAsCsv, resultsAsJson } from "../exporter.ts";
 import { makeDummyAlbumGif } from "../dummy.ts";
@@ -56,6 +56,7 @@ adminRoutes.get("/state", (c) => {
       errors: count((a) => a.status === "error" || a.score.status === "error"),
     },
     uploadingCount: countActiveUploads(),
+    scoringPaused: isScoringPaused(),
   };
   return c.json(state);
 });
@@ -89,8 +90,24 @@ adminRoutes.post("/score", async (c) => {
   else if (mode === "all") targets = albums.filter((a) => !a.score.edited).map((a) => a.id);
   else targets = albums.filter((a) => a.score.status === "idle" || a.score.status === "error").map((a) => a.id);
 
-  enqueueScoring(targets);
-  return c.json({ queued: targets.length });
+  if (isScoringPaused()) return c.json({ error: "採点は緊急停止中です。再開してから採点してください。" }, 409);
+  return c.json({ queued: enqueueScoring(targets) });
+});
+
+adminRoutes.post("/score/cancel", async (c) => {
+  const { ids } = await readJson(c);
+  const cancelled = ids === "all" ? cancelAllScoring() : cancelScoring(Array.isArray(ids) ? ids.map(Number) : []);
+  return c.json({ cancelled });
+});
+
+adminRoutes.post("/scoring/pause", (c) => {
+  pauseScoring();
+  return c.json({ ok: true });
+});
+
+adminRoutes.post("/scoring/resume", (c) => {
+  resumeScoring();
+  return c.json({ ok: true });
 });
 
 adminRoutes.get("/albums/:id", (c) => {

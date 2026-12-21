@@ -9,10 +9,19 @@ const COMMENTS = [
   "ゴールは全然違う場所に！でもその道のりが最高でした。",
 ];
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+function sleep(ms: number, signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener("abort", () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    }, { once: true });
+  });
+}
 
-export async function scoreWithMock(albumId: number, failRate: number) {
-  await sleep(800 + Math.random() * 2200);
+export async function scoreWithMock(albumId: number, failRate: number, signal: AbortSignal) {
+  await sleep(800 + Math.random() * 2200, signal);
+  signal.throwIfAborted();
   if (Math.random() < failRate) throw new Error("（テスト）わざと失敗させました。再試行してください。");
 
   const random = seededRandom(albumId * 9973);
