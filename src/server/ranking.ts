@@ -22,8 +22,8 @@ export function computeRanking(teams: Team[], prompts: Prompt[], prizeText: stri
     }
     const totals = scored.map((a) => a.score.total!).sort((a, b) => b - a);
     const average = Math.round((totals.reduce((sum, v) => sum + v, 0) / totals.length) * 10) / 10;
-    const best = [...scored].sort((a, b) => b.score.total! - a.score.total! || a.id - b.id)[0];
-    candidates.push({ teamId: team.id, letter: team.letter, average, scoredCount: scored.length, albumCount: team.albums.length, best, totals });
+    const [best, ...others] = [...scored].sort((a, b) => b.score.total! - a.score.total! || a.id - b.id);
+    candidates.push({ teamId: team.id, letter: team.letter, average, scoredCount: scored.length, albumCount: team.albums.length, best, others, totals });
   }
 
   candidates.sort((a, b) => b.average - a.average || compareTotals(a.totals, b.totals) || a.letter.localeCompare(b.letter));
