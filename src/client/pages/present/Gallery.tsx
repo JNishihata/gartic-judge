@@ -1,9 +1,14 @@
 import { useEffect, useState } from "react";
 import { adminFrameUrl } from "../../api.ts";
-import type { RankedTeam } from "../../../shared/types.ts";
+import type { Album } from "../../../shared/types.ts";
 import { frameTransitionName, withTransition } from "./transition.ts";
 
 const COLUMNS = 4;
+
+export interface GalleryAlbum {
+  prefix: string;
+  album: Album;
+}
 
 interface Item {
   albumId: number;
@@ -12,21 +17,20 @@ interface Item {
   isBest: boolean;
 }
 
-function buildItems(teams: RankedTeam[]): Item[] {
-  return teams.flatMap((team) => {
-    const album = team.best;
-    if (!album || album.imagesDeleted) return [];
+function buildItems(albums: GalleryAlbum[]): Item[] {
+  return albums.flatMap(({ prefix, album }) => {
+    if (album.imagesDeleted) return [];
     return Array.from({ length: album.frameCount }, (_, i) => ({
       albumId: album.id,
       idx: i + 1,
-      label: `${teams.length > 1 ? `チーム${team.letter} ` : ""}場面${i + 1}`,
+      label: `${prefix}場面${i + 1}`,
       isBest: album.score.bestFrame === i + 1,
     }));
   });
 }
 
-export function Gallery({ teams, onClose }: { teams: RankedTeam[]; onClose: () => void }) {
-  const items = buildItems(teams);
+export function Gallery({ title, albums, onClose }: { title: string; albums: GalleryAlbum[]; onClose: () => void }) {
+  const items = buildItems(albums);
   const [selected, setSelected] = useState(0);
   const [zoomed, setZoomed] = useState(false);
 
@@ -52,7 +56,6 @@ export function Gallery({ teams, onClose }: { teams: RankedTeam[]; onClose: () =
     document.querySelector(".g-item.sel")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [selected]);
 
-  const title = teams.map((t) => `チーム${t.letter}`).join("・");
   const item = items[selected];
 
   return (
@@ -72,7 +75,7 @@ export function Gallery({ teams, onClose }: { teams: RankedTeam[]; onClose: () =
         </div>
       ) : (
         <>
-          <div className="g-head">{title} の代表アルバム</div>
+          <div className="g-head">{title}</div>
           <div className="g-grid">
             {items.map((it, i) => (
               <button

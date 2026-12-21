@@ -129,6 +129,7 @@ try {
   const ranking = (await req("GET", "/api/admin/ranking")).json;
   ok(ranking.teams.length === 2 && ranking.unscoredTeams.length === 1, "アルバムのないチームCは順位に入らない");
   ok(ranking.teams[0].letter === "B" && ranking.teams[0].best.id === target.id, "平均点の高いチームBが1位、代表アルバムは最高点のもの");
+  ok(ranking.teams[0].others.length === 1 && ranking.teams[0].others[0].id !== target.id, "代表以外のアルバムも順位データに入る");
 
   ok((await req("POST", "/api/admin/prompts", { round: 1, text: "  " })).status === 400, "空のお題は登録できない");
   const prompt = (await req("POST", "/api/admin/prompts", { round: 1, text: "走るペンギン" })).json;

@@ -5,6 +5,7 @@ export type Slide =
   | { kind: "reviewTitle" }
   | { kind: "review"; review: PromptReview }
   | { kind: "rank"; teams: RankedTeam[] }
+  | { kind: "others"; teams: RankedTeam[] }
   | { kind: "drumroll" }
   | { kind: "winner"; teams: RankedTeam[] }
   | { kind: "summary" };
@@ -21,12 +22,16 @@ export function buildSlides(ranking: Ranking): Slide[] {
     slides.push({ kind: "reviewTitle" }, ...ranking.promptReviews.map((review) => ({ kind: "review" as const, review })));
   }
   for (const rank of ranksLowToHigh) {
-    if (rank !== 1) slides.push({ kind: "rank", teams: byRank.get(rank)! });
+    if (rank !== 1) slides.push({ kind: "rank", teams: byRank.get(rank)! }, ...othersSlide(byRank.get(rank)!));
   }
   const winners = byRank.get(1);
-  if (winners) slides.push({ kind: "drumroll" }, { kind: "winner", teams: winners });
+  if (winners) slides.push({ kind: "drumroll" }, { kind: "winner", teams: winners }, ...othersSlide(winners));
   slides.push({ kind: "summary" });
   return slides;
+}
+
+function othersSlide(teams: RankedTeam[]): Slide[] {
+  return teams.some((team) => team.others.length > 0) ? [{ kind: "others", teams }] : [];
 }
 
 export function wasTieBroken(team: RankedTeam, allTeams: RankedTeam[]): boolean {

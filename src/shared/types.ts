@@ -98,6 +98,7 @@ export interface RankedTeam {
   scoredCount: number;
   albumCount: number;
   best: Album | null;
+  others: Album[];
   totals: number[];
 }
 

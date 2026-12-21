@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, usePolling } from "../../api.ts";
 import type { UploadTeamState } from "../../../shared/types.ts";
 import { PromptSelect } from "../../PromptSelect.tsx";
+import { ScoringNotes } from "../../ScoringNotes.tsx";
 import { makeItems, uploadItem, type UploadItem } from "./uploader.ts";
 
 const PARALLEL_UPLOADS = 2;
@@ -38,6 +39,10 @@ export function UploadPage({ token }: { token: string }) {
       {state.accepting ? <FilePickers onPick={queue.addFiles} /> : <div className="notice">アップロードの受付は終了しました。</div>}
       <SendingList items={queue.items} onRetry={queue.retry} />
       <SubmittedAlbums token={token} state={state} onChanged={refresh} />
+      <details className="card notes-card">
+        <summary>AI採点についての注意</summary>
+        <ScoringNotes />
+      </details>
     </div>
   );
 }

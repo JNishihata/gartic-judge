@@ -4,6 +4,7 @@ import { api } from "../../api.ts";
 import type { AdminState, Team } from "../../../shared/types.ts";
 import type { RunAction } from "./AdminPage.tsx";
 import { PromptEditor } from "./PromptEditor.tsx";
+import { ScoringNotes } from "../../ScoringNotes.tsx";
 
 export const uploadUrl = (token: string) => `${location.origin}/u/${token}`;
 
@@ -14,6 +15,12 @@ export function PrepTab({ state, run }: { state: AdminState; run: RunAction }) {
 
   return (
     <div className="tab-body">
+      <section className="card">
+        <h2>はじめに参加者へ伝えること</h2>
+        <p className="muted small">ゲームを始める前に読み上げてください。アップロード画面にも同じ内容が表示されます。</p>
+        <ScoringNotes />
+      </section>
+
       <section className="card">
         <h2>チーム数</h2>
         <div className="row">
