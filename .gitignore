@@ -1,0 +1,5 @@
+node_modules
+dist
+data
+.env
+CODE_INTRODUCTION.md

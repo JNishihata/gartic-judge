@@ -1,0 +1,125 @@
+import { adminFrameUrl, api } from "../../api.ts";
+import type { AdminState, Album, Team } from "../../../shared/types.ts";
+import type { RunAction } from "./AdminPage.tsx";
+
+type ScoreMode = "pending" | "errors" | "all";
+
+export function ScoreTab({ state, run, onOpenAlbum }: { state: AdminState; run: RunAction; onOpenAlbum: (id: number) => void }) {
+  const t = state.totals;
+  const percent = t.ready ? Math.round((t.scored / t.ready) * 100) : 0;
+
+  const startScoring = (mode: ScoreMode) => run(() => api("/api/admin/score", { method: "POST", json: { mode } }));
+  const rescoreAll = () => {
+    if (confirm("手で直したもの以外をすべて採点し直しますか？（API料金がかかります）")) startScoring("all");
+  };
+  const rescoreOne = (albumId: number) => run(() => api("/api/admin/score", { method: "POST", json: { mode: "ids", ids: [albumId] } }));
+
+  return (
+    <div className="tab-body">
+      <section className="card">
+        <div className="row spread">
+          <h2>AI採点</h2>
+          <div className="row">
+            <button className="btn primary" onClick={() => startScoring("pending")}>未採点をすべて採点</button>
+            <button className="btn" onClick={() => startScoring("errors")} disabled={t.errors === 0}>失敗したものを再試行</button>
+            <button className="btn" onClick={rescoreAll}>すべて採点し直す</button>
+          </div>
+        </div>
+        <div className="bar big"><div style={{ width: `${percent}%` }} /></div>
+        <div className="muted small">
+          {t.scored}/{t.ready} 件採点済み（{percent}%）
+          {t.processing > 0 && ` ・場面の取り出し中 ${t.processing}`}
+          {t.running + t.queued > 0 && ` ・採点中 ${t.running}・待ち ${t.queued}`}
+        </div>
+        {state.settings.scorer === "claude" && !state.hasApiKey && (
+          <div className="notice err">
+            ANTHROPIC_API_KEY が設定されていません。設定タブでテスト採点に切り替えるか、各アルバムの「詳細・修正」から手で点数を入れてください。
+          </div>
+        )}
+      </section>
+
+      {state.teams.map((team) => (
+        <TeamSection key={team.id} team={team} onOpenAlbum={onOpenAlbum} onRescore={rescoreOne} />
+      ))}
+    </div>
+  );
+}
+
+function TeamSection({ team, onOpenAlbum, onRescore }: { team: Team; onOpenAlbum: (id: number) => void; onRescore: (id: number) => void }) {
+  const scored = team.albums.filter((a) => a.score.status === "done" && a.score.total !== null);
+  const average = scored.length ? (scored.reduce((sum, a) => sum + a.score.total!, 0) / scored.length).toFixed(1) : "—";
+
+  return (
+    <section className="card">
+      <div className="row spread">
+        <h2>
+          チーム{team.letter}
+          <span className="muted small">　アルバム {team.albums.length}・採点済み {scored.length}・平均 {average}点</span>
+        </h2>
+        {!team.accepting && <span className="pill errp">受付終了</span>}
+      </div>
+      {team.albums.length === 0 && <p className="muted">まだアップロードがありません</p>}
+      <table className="albums">
+        <tbody>
+          {team.albums.map((album) => (
+            <AlbumRow key={album.id} album={album} onOpen={() => onOpenAlbum(album.id)} onRescore={() => onRescore(album.id)} />
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+function AlbumRow({ album, onOpen, onRescore }: { album: Album; onOpen: () => void; onRescore: () => void }) {
+  const s = album.score;
+  const canScore = album.status === "ready" && (s.status === "idle" || s.status === "done" || s.status === "error");
+
+  return (
+    <tr>
+      <td className="thumb-cell">
+        {album.status === "ready" && !album.imagesDeleted ? <img src={adminFrameUrl(album.id, s.bestFrame ?? 1)} alt="" loading="lazy" /> : <div className="thumb-ph small" />}
+      </td>
+      <td>
+        <div>{album.label}</div>
+        <div className="muted small">{album.frameCount}場面</div>
+      </td>
+      <td><StatusPill album={album} /></td>
+      <td className="score-cell">
+        {s.total === null ? "—" : (
+          <>
+            <b className="total">{s.total}</b>
+            <span className="muted small"> 伝{s.transfer}・絵{s.drawing}・変{s.fun}</span>
+          </>
+        )}
+      </td>
+      <td className="comment-cell">
+        {s.status === "error" ? <span className="err small">{s.error}</span> : <span className="small">{s.comment}</span>}
+      </td>
+      <td className="actions">
+        <button className="btn small" onClick={onOpen}>詳細・修正</button>
+        {canScore && <button className="btn small" onClick={onRescore}>{s.status === "idle" ? "採点" : "再採点"}</button>}
+      </td>
+    </tr>
+  );
+}
+
+function StatusPill({ album }: { album: Album }) {
+  if (album.status === "processing") return <span className="pill">取り出し中</span>;
+  if (album.status === "error") return <span className="pill errp">読み取り失敗</span>;
+
+  const s = album.score;
+  switch (s.status) {
+    case "done": {
+      const label = s.source === "manual" ? "手入力" : s.edited ? "採点済み（修正）" : s.source === "mock" ? "テスト採点" : "AI採点";
+      return <span className="pill ok">{label}</span>;
+    }
+    case "running":
+      return <span className="pill run">採点中</span>;
+    case "queued":
+      return <span className="pill">待ち</span>;
+    case "error":
+      return <span className="pill errp">失敗</span>;
+    default:
+      return <span className="pill">未採点</span>;
+  }
+}

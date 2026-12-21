@@ -1,0 +1,23 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./data:/data
+    # cloudflared をホストで動かす場合はこのポートに向ける（外には公開しない）
+    ports:
+      - "127.0.0.1:8787:8787"
+
+  # cloudflared もコンテナで動かす場合（任意）：
+  #   .env に TUNNEL_TOKEN を書いて `docker compose --profile tunnel up -d`
+  #   Cloudflare 側の公開ホスト名のサービスURLは http://app:8787 にする
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=${TUNNEL_TOKEN}
+    depends_on:
+      - app
