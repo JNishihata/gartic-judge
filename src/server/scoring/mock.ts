@@ -1,4 +1,5 @@
 import * as albumsDb from "../db/albums.ts";
+import { promptTextOf } from "../db/prompts.ts";
 
 const COMMENTS = [
   "最初のお題が最後までしっかり届いた、奇跡のリレーでした！",
@@ -8,6 +9,8 @@ const COMMENTS = [
   "シンプルな線なのに伝わる、表現力の高いチームワークでした。",
   "ゴールは全然違う場所に！でもその道のりが最高でした。",
 ];
+
+const FINAL_ANSWERS = ["空飛ぶ食パン", "踊るサボテン", "寝ている宇宙人", "怒ったプリン", "泳ぐ消しゴム", "走る冷蔵庫"];
 
 function sleep(ms: number, signal: AbortSignal) {
   return new Promise<void>((resolve, reject) => {
@@ -32,11 +35,12 @@ export async function scoreWithMock(albumId: number, failRate: number, signal: A
     transfer: Math.round(10 + random() * 40),
     drawing: Math.round(8 + random() * 22),
     fun: Math.round(5 + random() * 15),
+    difficulty: 1 + Math.floor(random() * 5),
     comment: COMMENTS[Math.floor(random() * COMMENTS.length)],
     bestFrame,
     bestMoment: `場面${bestFrame}の大胆な解釈`,
-    firstPrompt: "",
-    finalAnswer: "",
+    firstPrompt: promptTextOf(albumId) ?? "",
+    finalAnswer: FINAL_ANSWERS[Math.floor(random() * FINAL_ANSWERS.length)],
     source: "mock",
     model: "mock",
     edited: false,

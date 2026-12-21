@@ -3,6 +3,7 @@ import { config } from "../config.ts";
 import { authMode, isAdmin, login, logout, requireAdmin } from "../auth.ts";
 import * as albumsDb from "../db/albums.ts";
 import { clampInt, getSettings, isScoringPaused, updateSettings } from "../db/settings.ts";
+import * as promptsDb from "../db/prompts.ts";
 import { listTeamRecords, regenerateToken, setAccepting, setTeamCount } from "../db/teams.ts";
 import { countActiveUploads } from "../db/uploads.ts";
 import { addAlbumFromBuffer, deleteAlbum } from "../albums/service.ts";
@@ -33,7 +34,7 @@ adminRoutes.post("/logout", (c) => {
 
 adminRoutes.use("*", requireAdmin);
 
-const currentRanking = () => computeRanking(albumsDb.listTeamsWithAlbums(), getSettings().prizeText);
+const currentRanking = () => computeRanking(albumsDb.listTeamsWithAlbums(), promptsDb.listPrompts(), getSettings().prizeText);
 
 adminRoutes.get("/state", (c) => {
   const teams = albumsDb.listTeamsWithAlbums();
@@ -46,6 +47,7 @@ adminRoutes.get("/state", (c) => {
     hasApiKey: config.anthropicApiKey !== "",
     authMode,
     teams,
+    prompts: promptsDb.listPrompts(),
     totals: {
       albums: albums.length,
       ready: count((a) => a.status === "ready"),
@@ -110,6 +112,44 @@ adminRoutes.post("/scoring/resume", (c) => {
   return c.json({ ok: true });
 });
 
+function readPromptInput(body: Record<string, unknown>): { round: number; text: string } | string {
+  const text = String(body.text ?? "").trim();
+  const round = Number(body.round);
+  if (!text) return "お題を入力してください";
+  if (text.length > promptsDb.MAX_PROMPT_LENGTH) return `お題は${promptsDb.MAX_PROMPT_LENGTH}文字までです`;
+  if (!Number.isInteger(round) || round < 1 || round > 99) return "ラウンドの番号が不正です";
+  return { round, text };
+}
+
+adminRoutes.post("/prompts", async (c) => {
+  const input = readPromptInput(await readJson(c));
+  if (typeof input === "string") return c.json({ error: input }, 400);
+  return c.json(promptsDb.createPrompt(input.round, input.text));
+});
+
+adminRoutes.put("/prompts/:id", async (c) => {
+  const id = numberParam(c, "id");
+  if (!promptsDb.getPrompt(id)) return c.json({ error: "見つかりません" }, 404);
+  const input = readPromptInput(await readJson(c));
+  if (typeof input === "string") return c.json({ error: input }, 400);
+  promptsDb.updatePrompt(id, input.round, input.text);
+  return c.json({ ok: true });
+});
+
+adminRoutes.delete("/prompts/:id", (c) => {
+  promptsDb.deletePrompt(numberParam(c, "id"));
+  return c.json({ ok: true });
+});
+
+adminRoutes.put("/albums/:id/prompt", async (c) => {
+  const album = albumsDb.getAlbum(numberParam(c, "id"));
+  if (!album) return c.json({ error: "見つかりません" }, 404);
+  const promptId = promptsDb.parsePromptId((await readJson(c)).promptId);
+  if (promptId === undefined) return c.json({ error: "お題が見つかりません" }, 400);
+  albumsDb.setAlbumPrompt(album.id, promptId);
+  return c.json({ ok: true });
+});
+
 adminRoutes.get("/albums/:id", (c) => {
   const album = albumsDb.getAlbum(numberParam(c, "id"));
   if (!album) return c.json({ error: "見つかりません" }, 404);
@@ -130,6 +170,7 @@ adminRoutes.put("/albums/:id/score", async (c) => {
     transfer: num("transfer", current.transfer),
     drawing: num("drawing", current.drawing),
     fun: num("fun", current.fun),
+    difficulty: current.difficulty,
     comment: text("comment", current.comment, 300),
     bestFrame: clampInt(num("bestFrame", current.bestFrame ?? 1), 1, Math.max(1, album.frameCount)),
     bestMoment: text("bestMoment", current.bestMoment, 200),
@@ -197,6 +238,15 @@ adminRoutes.post("/test/seed", async (c) => {
       const gif = await makeDummyAlbumGif(team.id * 100 + i + Math.floor(Math.random() * 1000));
       await addAlbumFromBuffer(team.id, `dummy-${team.letter}-${i}.gif`, "image/gif", gif);
       made++;
+    }
+  }
+
+  const prompts = promptsDb.listPrompts();
+  if (prompts.length > 0) {
+    for (const team of listTeamRecords()) {
+      albumsDb.listAlbums(team.id).forEach((album, i) => {
+        if (album.promptId === null) albumsDb.setAlbumPrompt(album.id, prompts[i % prompts.length].id);
+      });
     }
   }
   return c.json({ made });

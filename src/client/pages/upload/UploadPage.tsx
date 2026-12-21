@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, usePolling } from "../../api.ts";
 import type { UploadTeamState } from "../../../shared/types.ts";
+import { PromptSelect } from "../../PromptSelect.tsx";
 import { makeItems, uploadItem, type UploadItem } from "./uploader.ts";
 
 const PARALLEL_UPLOADS = 2;
@@ -156,8 +157,19 @@ function SubmittedAlbums({ token, state, onChanged }: { token: string; state: Up
     }
   };
 
+  const setPrompt = async (albumId: number, promptId: number | null) => {
+    try {
+      await api(`/api/u/${token}/albums/${albumId}/prompt`, { method: "PUT", json: { promptId } });
+      onChanged();
+    } catch (e) {
+      alert((e as Error).message);
+    }
+  };
+  const missingPrompt = state.prompts.length > 0 && state.albums.some((a) => a.status === "ready" && a.promptId === null);
+
   return (
     <section className="card">
+      {missingPrompt && <div className="notice">アルバムごとに「どのお題か」を選んでください。</div>}
       <h2>提出済みのアルバム（{state.albums.length}）</h2>
       {state.albums.length === 0 && <p className="muted">まだありません</p>}
       <div className="album-list">
@@ -175,6 +187,14 @@ function SubmittedAlbums({ token, state, onChanged }: { token: string; state: Up
                 {album.status === "processing" && "場面を取り出しています"}
                 {album.status === "error" && <span className="err">{album.error}</span>}
               </div>
+              {state.prompts.length > 0 && album.status === "ready" && (
+                <PromptSelect
+                  prompts={state.prompts}
+                  value={album.promptId}
+                  disabled={!state.accepting}
+                  onChange={(promptId) => setPrompt(album.id, promptId)}
+                />
+              )}
             </div>
             {state.accepting && <button className="btn small danger" onClick={() => remove(album.id, album.label)}>削除</button>}
           </div>

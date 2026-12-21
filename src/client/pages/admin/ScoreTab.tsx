@@ -1,5 +1,7 @@
 import { adminFrameUrl, api } from "../../api.ts";
-import type { AdminState, Album, Team } from "../../../shared/types.ts";
+import type { AdminState, Album, Prompt, Team } from "../../../shared/types.ts";
+import { PromptSelect } from "../../PromptSelect.tsx";
+import { Stars } from "../../Stars.tsx";
 import type { RunAction } from "./AdminPage.tsx";
 
 type ScoreMode = "pending" | "errors" | "all";
@@ -14,6 +16,8 @@ export function ScoreTab({ state, run, onOpenAlbum }: { state: AdminState; run: 
   };
   const rescoreOne = (albumId: number) => run(() => api("/api/admin/score", { method: "POST", json: { mode: "ids", ids: [albumId] } }));
   const cancel = (ids: number[] | "all") => run(() => api("/api/admin/score/cancel", { method: "POST", json: { ids } }));
+  const setPrompt = (albumId: number, promptId: number | null) =>
+    run(() => api(`/api/admin/albums/${albumId}/prompt`, { method: "PUT", json: { promptId } }));
   const paused = state.scoringPaused;
   const inProgress = t.running + t.queued > 0;
 
@@ -43,7 +47,16 @@ export function ScoreTab({ state, run, onOpenAlbum }: { state: AdminState; run: 
       </section>
 
       {state.teams.map((team) => (
-        <TeamSection key={team.id} team={team} paused={paused} onOpenAlbum={onOpenAlbum} onRescore={rescoreOne} onCancel={(id) => cancel([id])} />
+        <TeamSection
+          key={team.id}
+          team={team}
+          prompts={state.prompts}
+          paused={paused}
+          onOpenAlbum={onOpenAlbum}
+          onRescore={rescoreOne}
+          onCancel={(id) => cancel([id])}
+          onSetPrompt={setPrompt}
+        />
       ))}
     </div>
   );
@@ -51,13 +64,15 @@ export function ScoreTab({ state, run, onOpenAlbum }: { state: AdminState; run: 
 
 interface TeamSectionProps {
   team: Team;
+  prompts: Prompt[];
   paused: boolean;
   onOpenAlbum: (id: number) => void;
   onRescore: (id: number) => void;
   onCancel: (id: number) => void;
+  onSetPrompt: (albumId: number, promptId: number | null) => void;
 }
 
-function TeamSection({ team, paused, onOpenAlbum, onRescore, onCancel }: TeamSectionProps) {
+function TeamSection({ team, prompts, paused, onOpenAlbum, onRescore, onCancel, onSetPrompt }: TeamSectionProps) {
   const scored = team.albums.filter((a) => a.score.status === "done" && a.score.total !== null);
   const average = scored.length ? (scored.reduce((sum, a) => sum + a.score.total!, 0) / scored.length).toFixed(1) : "—";
 
@@ -77,10 +92,12 @@ function TeamSection({ team, paused, onOpenAlbum, onRescore, onCancel }: TeamSec
             <AlbumRow
               key={album.id}
               album={album}
+              prompts={prompts}
               paused={paused}
               onOpen={() => onOpenAlbum(album.id)}
               onRescore={() => onRescore(album.id)}
               onCancel={() => onCancel(album.id)}
+              onSetPrompt={(promptId) => onSetPrompt(album.id, promptId)}
             />
           ))}
         </tbody>
@@ -91,13 +108,15 @@ function TeamSection({ team, paused, onOpenAlbum, onRescore, onCancel }: TeamSec
 
 interface AlbumRowProps {
   album: Album;
+  prompts: Prompt[];
   paused: boolean;
   onOpen: () => void;
   onRescore: () => void;
   onCancel: () => void;
+  onSetPrompt: (promptId: number | null) => void;
 }
 
-function AlbumRow({ album, paused, onOpen, onRescore, onCancel }: AlbumRowProps) {
+function AlbumRow({ album, prompts, paused, onOpen, onRescore, onCancel, onSetPrompt }: AlbumRowProps) {
   const s = album.score;
   const canScore = !paused && album.status === "ready" && (s.status === "idle" || s.status === "done" || s.status === "error");
   const canCancel = s.status === "queued" || s.status === "running";
@@ -110,6 +129,7 @@ function AlbumRow({ album, paused, onOpen, onRescore, onCancel }: AlbumRowProps)
       <td>
         <div>{album.label}</div>
         <div className="muted small">{album.frameCount}場面</div>
+        {prompts.length > 0 && <PromptSelect prompts={prompts} value={album.promptId} onChange={onSetPrompt} />}
       </td>
       <td><StatusPill album={album} /></td>
       <td className="score-cell">
@@ -117,6 +137,7 @@ function AlbumRow({ album, paused, onOpen, onRescore, onCancel }: AlbumRowProps)
           <>
             <b className="total">{s.total}</b>
             <span className="muted small"> 伝{s.transfer}・絵{s.drawing}・変{s.fun}</span>
+            {s.difficulty !== null && <div className="muted small">お題の難しさ <Stars value={s.difficulty} /></div>}
           </>
         )}
       </td>

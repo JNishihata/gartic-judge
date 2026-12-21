@@ -1,7 +1,7 @@
 import { db, execute, nowIso, queryAll, queryOne, toFlag } from "./connection.ts";
 import { clampInt } from "./settings.ts";
 import { listTeamRecords } from "./teams.ts";
-import { MAX_POINTS, type Album, type Score, type ScoreSource, type ScoreStatus, type Team } from "../../shared/types.ts";
+import { MAX_DIFFICULTY, MAX_POINTS, type Album, type Score, type ScoreSource, type ScoreStatus, type Team } from "../../shared/types.ts";
 
 interface AlbumRow {
   id: number;
@@ -11,6 +11,7 @@ interface AlbumRow {
   error: string | null;
   frame_count: number;
   images_deleted: number;
+  prompt_id: number | null;
   created_at: string;
 }
 
@@ -21,6 +22,7 @@ interface ScoreRow {
   drawing: number | null;
   fun: number | null;
   total: number | null;
+  difficulty: number | null;
   comment: string | null;
   best_frame: number | null;
   best_moment: string | null;
@@ -36,7 +38,7 @@ interface ScoreRow {
 }
 
 const EMPTY_SCORE: Score = {
-  status: "idle", transfer: null, drawing: null, fun: null, total: null, comment: null,
+  status: "idle", transfer: null, drawing: null, fun: null, total: null, difficulty: null, comment: null,
   bestFrame: null, bestMoment: null, firstPrompt: null, finalAnswer: null, source: null,
   model: null, error: null, edited: false, inputTokens: null, outputTokens: null, updatedAt: null,
 };
@@ -49,6 +51,7 @@ function toScore(r: ScoreRow | undefined): Score {
     drawing: r.drawing,
     fun: r.fun,
     total: r.total,
+    difficulty: r.difficulty,
     comment: r.comment,
     bestFrame: r.best_frame,
     bestMoment: r.best_moment,
@@ -73,6 +76,7 @@ function toAlbum(a: AlbumRow, s: ScoreRow | undefined): Album {
     error: a.error,
     frameCount: a.frame_count,
     imagesDeleted: a.images_deleted === 1,
+    promptId: a.prompt_id,
     createdAt: a.created_at,
     score: toScore(s),
   };
@@ -110,6 +114,10 @@ export function createAlbumOnce(teamId: number, albumKey: string, name: string):
   execute("INSERT INTO scores (album_id, status) VALUES (?, 'idle')", id);
   execute("UPDATE uploads SET album_id = ? WHERE team_id = ? AND album_key = ?", id, teamId, albumKey);
   return id;
+}
+
+export function setAlbumPrompt(id: number, promptId: number | null) {
+  execute("UPDATE albums SET prompt_id = ? WHERE id = ?", promptId, id);
 }
 
 export function markAlbumReady(id: number, frameCount: number) {
@@ -171,6 +179,7 @@ export interface ScoreInput {
   transfer: number;
   drawing: number;
   fun: number;
+  difficulty: number | null;
   comment: string;
   bestFrame: number;
   bestMoment: string;
@@ -187,13 +196,14 @@ export function saveScore(albumId: number, s: ScoreInput) {
   const transfer = clampInt(s.transfer, 0, MAX_POINTS.transfer);
   const drawing = clampInt(s.drawing, 0, MAX_POINTS.drawing);
   const fun = clampInt(s.fun, 0, MAX_POINTS.fun);
+  const difficulty = s.difficulty === null ? null : clampInt(s.difficulty, 1, MAX_DIFFICULTY);
   execute(
     `UPDATE scores SET
-       status = 'done', transfer = ?, drawing = ?, fun = ?, total = ?,
+       status = 'done', transfer = ?, drawing = ?, fun = ?, total = ?, difficulty = ?,
        comment = ?, best_frame = ?, best_moment = ?, first_prompt = ?, final_answer = ?,
        source = ?, model = ?, error = NULL, edited = ?, input_tokens = ?, output_tokens = ?, updated_at = ?
      WHERE album_id = ?`,
-    transfer, drawing, fun, transfer + drawing + fun,
+    transfer, drawing, fun, transfer + drawing + fun, difficulty,
     s.comment, s.bestFrame, s.bestMoment, s.firstPrompt, s.finalAnswer,
     s.source, s.model, toFlag(s.edited), s.inputTokens ?? null, s.outputTokens ?? null, nowIso(),
     albumId,

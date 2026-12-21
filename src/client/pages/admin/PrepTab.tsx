@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 import { api } from "../../api.ts";
 import type { AdminState, Team } from "../../../shared/types.ts";
 import type { RunAction } from "./AdminPage.tsx";
+import { PromptEditor } from "./PromptEditor.tsx";
 
 export const uploadUrl = (token: string) => `${location.origin}/u/${token}`;
 
@@ -23,6 +24,8 @@ export function PrepTab({ state, run }: { state: AdminState; run: RunAction }) {
           <span className="muted">A, B, C… のチームができます</span>
         </div>
       </section>
+
+      <PromptEditor prompts={state.prompts} run={run} />
 
       <section className="card">
         <div className="row spread">
