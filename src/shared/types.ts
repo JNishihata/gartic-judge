@@ -12,12 +12,15 @@ export type AuthMode = "cloudflare-access" | "password" | "none";
 
 export const MAX_POINTS = { transfer: 50, drawing: 30, fun: 20 } as const;
 
+export const MAX_DIFFICULTY = 5;
+
 export interface Score {
   status: ScoreStatus;
   transfer: number | null;
   drawing: number | null;
   fun: number | null;
   total: number | null;
+  difficulty: number | null;
   comment: string | null;
   bestFrame: number | null;
   bestMoment: string | null;
@@ -32,6 +35,12 @@ export interface Score {
   updatedAt: string | null;
 }
 
+export interface Prompt {
+  id: number;
+  round: number;
+  text: string;
+}
+
 export interface Album {
   id: number;
   teamId: number;
@@ -40,6 +49,7 @@ export interface Album {
   error: string | null;
   frameCount: number;
   imagesDeleted: boolean;
+  promptId: number | null;
   createdAt: string;
   score: Score;
 }
@@ -66,6 +76,7 @@ export interface AdminState {
   hasApiKey: boolean;
   authMode: AuthMode;
   teams: Team[];
+  prompts: Prompt[];
   totals: {
     albums: number;
     ready: number;
@@ -76,6 +87,7 @@ export interface AdminState {
     errors: number;
   };
   uploadingCount: number;
+  scoringPaused: boolean;
 }
 
 export interface RankedTeam {
@@ -89,8 +101,14 @@ export interface RankedTeam {
   totals: number[];
 }
 
+export interface PromptReview {
+  prompt: Prompt;
+  entries: { letter: string; album: Album }[];
+}
+
 export interface Ranking {
   teams: RankedTeam[];
+  promptReviews: PromptReview[];
   unscoredTeams: { teamId: number; letter: string; albumCount: number }[];
   prizeText: string;
   generatedAt: string;
@@ -99,7 +117,8 @@ export interface Ranking {
 export interface UploadTeamState {
   letter: string;
   accepting: boolean;
-  albums: Pick<Album, "id" | "label" | "status" | "error" | "frameCount" | "createdAt">[];
+  prompts: Prompt[];
+  albums: Pick<Album, "id" | "label" | "status" | "error" | "frameCount" | "promptId" | "createdAt">[];
 }
 
 export interface UploadProgress {

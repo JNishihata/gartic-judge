@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { adminFrameUrl, api } from "../../api.ts";
 import { MAX_POINTS, type Album } from "../../../shared/types.ts";
+import { Stars } from "../../Stars.tsx";
 
 interface AlbumDetail {
   album: Album;
@@ -120,7 +121,12 @@ export function AlbumDialog({ albumId, onClose }: { albumId: number; onClose: ()
           <label>伝わり（0〜{MAX_POINTS.transfer}）<input type="number" min={0} max={MAX_POINTS.transfer} {...field("transfer")} /></label>
           <label>絵の上手さ・工夫（0〜{MAX_POINTS.drawing}）<input type="number" min={0} max={MAX_POINTS.drawing} {...field("drawing")} /></label>
           <label>変化の面白さ（0〜{MAX_POINTS.fun}）<input type="number" min={0} max={MAX_POINTS.fun} {...field("fun")} /></label>
-          <div className="total-box">合計 <b>{total}</b> 点</div>
+          <div className="total-box">
+            合計 <b>{total}</b> 点
+            {detail.album.score.difficulty !== null && (
+              <div className="muted small">AIが判定したお題の難しさ <Stars value={detail.album.score.difficulty} /></div>
+            )}
+          </div>
           <label className="wide">一言コメント（発表で読み上げ）<textarea rows={2} {...field("comment")} /></label>
           <label className="wide">名場面の説明<input {...field("bestMoment")} /></label>
           <label>最初のお題<input {...field("firstPrompt")} /></label>

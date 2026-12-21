@@ -1,4 +1,5 @@
 import * as albumsDb from "../db/albums.ts";
+import { promptTextOf } from "../db/prompts.ts";
 
 const COMMENTS = [
   "最初のお題が最後までしっかり届いた、奇跡のリレーでした！",
@@ -9,10 +10,21 @@ const COMMENTS = [
   "ゴールは全然違う場所に！でもその道のりが最高でした。",
 ];
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const FINAL_ANSWERS = ["空飛ぶ食パン", "踊るサボテン", "寝ている宇宙人", "怒ったプリン", "泳ぐ消しゴム", "走る冷蔵庫"];
 
-export async function scoreWithMock(albumId: number, failRate: number) {
-  await sleep(800 + Math.random() * 2200);
+function sleep(ms: number, signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener("abort", () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    }, { once: true });
+  });
+}
+
+export async function scoreWithMock(albumId: number, failRate: number, signal: AbortSignal) {
+  await sleep(800 + Math.random() * 2200, signal);
+  signal.throwIfAborted();
   if (Math.random() < failRate) throw new Error("（テスト）わざと失敗させました。再試行してください。");
 
   const random = seededRandom(albumId * 9973);
@@ -23,11 +35,12 @@ export async function scoreWithMock(albumId: number, failRate: number) {
     transfer: Math.round(10 + random() * 40),
     drawing: Math.round(8 + random() * 22),
     fun: Math.round(5 + random() * 15),
+    difficulty: 1 + Math.floor(random() * 5),
     comment: COMMENTS[Math.floor(random() * COMMENTS.length)],
     bestFrame,
     bestMoment: `場面${bestFrame}の大胆な解釈`,
-    firstPrompt: "",
-    finalAnswer: "",
+    firstPrompt: promptTextOf(albumId) ?? "",
+    finalAnswer: FINAL_ANSWERS[Math.floor(random() * FINAL_ANSWERS.length)],
     source: "mock",
     model: "mock",
     edited: false,

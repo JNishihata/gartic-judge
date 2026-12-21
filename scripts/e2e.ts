@@ -91,6 +91,35 @@ try {
     await sleep(300);
   }
   ok(state.totals.scored === 3, "3件とも採点が終わる");
+  ok(state.teams.flatMap((t: any) => t.albums).every((a: any) => a.score.difficulty >= 1 && a.score.difficulty <= 5), "お題の難しさ（1〜5）も記録される");
+
+  const waitQueueEmpty = async () => {
+    for (let i = 0; i < 40; i++) {
+      state = (await req("GET", "/api/admin/state")).json;
+      if (state.totals.running + state.totals.queued === 0) break;
+      await sleep(200);
+    }
+  };
+  const allAlbums = () => state.teams.flatMap((t: any) => t.albums);
+
+  await req("PUT", "/api/admin/settings", { concurrency: 1 });
+  await req("POST", "/api/admin/score", { mode: "all" });
+  state = (await req("GET", "/api/admin/state")).json;
+  ok(state.totals.running === 1 && state.totals.queued === 2, "同時に1件ずつなら、1件採点中・2件待ちになる");
+  const queuedId = allAlbums().find((a: any) => a.score.status === "queued").id;
+  ok((await req("POST", "/api/admin/score/cancel", { ids: [queuedId] })).json.cancelled === 1, "待ちのアルバムを1件取り消せる");
+  ok((await req("POST", "/api/admin/score/cancel", { ids: "all" })).json.cancelled === 2, "採点中も含めて残りをすべて取り消せる");
+  await waitQueueEmpty();
+  ok(state.totals.running + state.totals.queued === 0 && allAlbums().every((a: any) => a.score.status === "done"), "取り消すと、前の点数がある状態に戻る");
+
+  await req("POST", "/api/admin/scoring/pause");
+  state = (await req("GET", "/api/admin/state")).json;
+  ok(state.scoringPaused === true, "緊急停止できる");
+  ok((await req("POST", "/api/admin/score", { mode: "pending" })).status === 409, "緊急停止中は採点を始められない");
+  await req("POST", "/api/admin/scoring/resume");
+  ok((await req("POST", "/api/admin/score", { mode: "ids", ids: [queuedId] })).json.queued === 1, "再開すると、また採点できる");
+  await waitQueueEmpty();
+  await req("PUT", "/api/admin/settings", { concurrency: 5 });
 
   const target = state.teams[1].albums[0];
   const edited = (await req("PUT", `/api/admin/albums/${target.id}/score`, { transfer: 50, drawing: 30, fun: 20, comment: "手で直したコメント", bestFrame: 2, bestMoment: "テスト" })).json;
@@ -100,6 +129,27 @@ try {
   const ranking = (await req("GET", "/api/admin/ranking")).json;
   ok(ranking.teams.length === 2 && ranking.unscoredTeams.length === 1, "アルバムのないチームCは順位に入らない");
   ok(ranking.teams[0].letter === "B" && ranking.teams[0].best.id === target.id, "平均点の高いチームBが1位、代表アルバムは最高点のもの");
+
+  ok((await req("POST", "/api/admin/prompts", { round: 1, text: "  " })).status === 400, "空のお題は登録できない");
+  const prompt = (await req("POST", "/api/admin/prompts", { round: 1, text: "走るペンギン" })).json;
+  ok(prompt.id > 0 && prompt.round === 1, "共通のお題を登録できる");
+  const uploadState = (await req("GET", `/api/u/${A.token}/state`)).json;
+  ok(uploadState.prompts.length === 1, "アップロード画面にお題の一覧が届く");
+  const albumA = albumsA[0].id;
+  const albumB = target.id;
+  ok((await req("PUT", `/api/u/${A.token}/albums/${albumA}/prompt`, { promptId: prompt.id })).status === 200, "アップロード画面でお題を選べる");
+  ok((await req("PUT", `/api/u/${B.token}/albums/${albumA}/prompt`, { promptId: prompt.id })).status === 404, "ほかのチームのアルバムのお題は変えられない");
+  ok((await req("PUT", `/api/admin/albums/${albumB}/prompt`, { promptId: 99999 })).status === 400, "存在しないお題は選べない");
+  await req("PUT", `/api/admin/albums/${albumB}/prompt`, { promptId: prompt.id });
+  await req("POST", "/api/admin/score", { mode: "ids", ids: [albumA] });
+  await waitQueueEmpty();
+  const reviewRanking = (await req("GET", "/api/admin/ranking")).json;
+  const review = reviewRanking.promptReviews[0];
+  ok(review?.prompt.id === prompt.id && review.entries.map((e: any) => e.letter).join("") === "AB", "お題ごとの振り返りに、同じお題の全チームが並ぶ");
+  ok(review.entries[0].album.score.firstPrompt === "走るペンギン", "採点で、登録したお題が最初のお題として記録される");
+  await req("DELETE", `/api/admin/prompts/${prompt.id}`);
+  state = (await req("GET", "/api/admin/state")).json;
+  ok(state.prompts.length === 0 && allAlbums().every((a: any) => a.promptId === null), "お題を消すと、選んでいたアルバムは未選択に戻る");
 
   const csvRes = await fetch(BASE + "/api/admin/export.csv");
   const csvBytes = Buffer.from((await csvRes.arrayBuffer()) as ArrayBuffer);

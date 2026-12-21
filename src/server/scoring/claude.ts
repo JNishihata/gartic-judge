@@ -10,12 +10,14 @@ import { config } from "../config.ts";
 import * as albumsDb from "../db/albums.ts";
 import { clampInt } from "../db/settings.ts";
 import { frameFilePath } from "../albums/files.ts";
+import { promptTextOf } from "../db/prompts.ts";
 import { RESULT_JSON_SCHEMA, SYSTEM_PROMPT, userInstruction } from "./prompt.ts";
 import type { Effort } from "../../shared/types.ts";
 
 const ResultSchema = z.object({
   first_prompt: z.string(),
   final_answer: z.string(),
+  difficulty: z.number(),
   transfer: z.number(),
   drawing: z.number(),
   fun: z.number(),
@@ -32,10 +34,12 @@ function getClient() {
   return client;
 }
 
-export async function scoreWithClaude(albumId: number, model: string, effort: Effort) {
+export async function scoreWithClaude(albumId: number, model: string, effort: Effort, signal: AbortSignal) {
   const frames = albumsDb.listFrames(albumId);
-  const request = await buildRequest(frames, model, effort);
-  const response = await send(request);
+  const promptText = promptTextOf(albumId);
+  const request = await buildRequest(frames, promptText, model, effort);
+  const response = await send(request, signal);
+  signal.throwIfAborted();
 
   if (response.stop_reason === "refusal") throw new Error("AIがこのアルバムの採点を辞退しました。手で点数を入力してください。");
   if (response.stop_reason === "max_tokens") throw new Error("AIの回答が途中で切れました。再試行してください。");
@@ -45,10 +49,11 @@ export async function scoreWithClaude(albumId: number, model: string, effort: Ef
     transfer: result.transfer,
     drawing: result.drawing,
     fun: result.fun,
+    difficulty: result.difficulty,
     comment: result.comment.trim(),
     bestFrame: clampInt(result.best_frame, 1, frames.length),
     bestMoment: result.best_moment.trim(),
-    firstPrompt: result.first_prompt.trim(),
+    firstPrompt: promptText ?? result.first_prompt.trim(),
     finalAnswer: result.final_answer.trim(),
     source: "ai",
     model: response.model,
@@ -58,14 +63,14 @@ export async function scoreWithClaude(albumId: number, model: string, effort: Ef
   });
 }
 
-async function buildRequest(frames: albumsDb.FrameRecord[], model: string, effort: Effort): Promise<MessageCreateParamsNonStreaming> {
+async function buildRequest(frames: albumsDb.FrameRecord[], promptText: string | null, model: string, effort: Effort): Promise<MessageCreateParamsNonStreaming> {
   const content: BetaContentBlockParam[] = [];
   for (const frame of frames) {
     const base64 = (await fs.promises.readFile(frameFilePath(frame.file))).toString("base64");
     content.push({ type: "text", text: `場面${frame.idx}:` });
     content.push({ type: "image", source: { type: "base64", media_type: "image/png", data: base64 } });
   }
-  content.push({ type: "text", text: userInstruction(frames.length) });
+  content.push({ type: "text", text: userInstruction(frames.length, promptText) });
 
   const request: MessageCreateParamsNonStreaming = {
     model,
@@ -81,13 +86,13 @@ async function buildRequest(frames: albumsDb.FrameRecord[], model: string, effor
   return request;
 }
 
-async function send(request: MessageCreateParamsNonStreaming): Promise<BetaMessage> {
+async function send(request: MessageCreateParamsNonStreaming, signal: AbortSignal): Promise<BetaMessage> {
   try {
-    return await getClient().beta.messages.create(request);
+    return await getClient().beta.messages.create(request, { signal });
   } catch (e) {
     if (!(e instanceof Anthropic.BadRequestError) || !request.fallbacks) throw e;
     const { betas: _betas, fallbacks: _fallbacks, ...plain } = request;
-    return await getClient().beta.messages.create(plain);
+    return await getClient().beta.messages.create(plain, { signal });
   }
 }
 

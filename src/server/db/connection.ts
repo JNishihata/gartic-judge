@@ -40,6 +40,13 @@ CREATE TABLE IF NOT EXISTS uploads (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS prompts (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  round      INTEGER NOT NULL,
+  text       TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS albums (
   id             INTEGER PRIMARY KEY AUTOINCREMENT,
   team_id        INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
@@ -49,6 +56,7 @@ CREATE TABLE IF NOT EXISTS albums (
   error          TEXT,
   frame_count    INTEGER NOT NULL DEFAULT 0,
   images_deleted INTEGER NOT NULL DEFAULT 0,
+  prompt_id      INTEGER REFERENCES prompts(id) ON DELETE SET NULL,
   created_at     TEXT NOT NULL
 );
 
@@ -68,6 +76,7 @@ CREATE TABLE IF NOT EXISTS scores (
   drawing       INTEGER,
   fun           INTEGER,
   total         INTEGER,
+  difficulty    INTEGER,
   comment       TEXT,
   best_frame    INTEGER,
   best_moment   TEXT,
@@ -82,6 +91,16 @@ CREATE TABLE IF NOT EXISTS scores (
   updated_at    TEXT
 );
 `);
+
+const albumColumns = db.prepare("PRAGMA table_info(albums)").all() as { name: string }[];
+if (!albumColumns.some((c) => c.name === "prompt_id")) {
+  db.exec("ALTER TABLE albums ADD COLUMN prompt_id INTEGER REFERENCES prompts(id) ON DELETE SET NULL");
+}
+
+const scoreColumns = db.prepare("PRAGMA table_info(scores)").all() as { name: string }[];
+if (!scoreColumns.some((c) => c.name === "difficulty")) {
+  db.exec("ALTER TABLE scores ADD COLUMN difficulty INTEGER");
+}
 
 export function queryOne<T>(sql: string, ...params: SQLInputValue[]): T | undefined {
   return db.prepare(sql).get(...params) as T | undefined;

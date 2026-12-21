@@ -1,5 +1,7 @@
 import { adminFrameUrl, api } from "../../api.ts";
-import type { AdminState, Album, Team } from "../../../shared/types.ts";
+import type { AdminState, Album, Prompt, Team } from "../../../shared/types.ts";
+import { PromptSelect } from "../../PromptSelect.tsx";
+import { Stars } from "../../Stars.tsx";
 import type { RunAction } from "./AdminPage.tsx";
 
 type ScoreMode = "pending" | "errors" | "all";
@@ -13,6 +15,11 @@ export function ScoreTab({ state, run, onOpenAlbum }: { state: AdminState; run: 
     if (confirm("手で直したもの以外をすべて採点し直しますか？（API料金がかかります）")) startScoring("all");
   };
   const rescoreOne = (albumId: number) => run(() => api("/api/admin/score", { method: "POST", json: { mode: "ids", ids: [albumId] } }));
+  const cancel = (ids: number[] | "all") => run(() => api("/api/admin/score/cancel", { method: "POST", json: { ids } }));
+  const setPrompt = (albumId: number, promptId: number | null) =>
+    run(() => api(`/api/admin/albums/${albumId}/prompt`, { method: "PUT", json: { promptId } }));
+  const paused = state.scoringPaused;
+  const inProgress = t.running + t.queued > 0;
 
   return (
     <div className="tab-body">
@@ -20,9 +27,10 @@ export function ScoreTab({ state, run, onOpenAlbum }: { state: AdminState; run: 
         <div className="row spread">
           <h2>AI採点</h2>
           <div className="row">
-            <button className="btn primary" onClick={() => startScoring("pending")}>未採点をすべて採点</button>
-            <button className="btn" onClick={() => startScoring("errors")} disabled={t.errors === 0}>失敗したものを再試行</button>
-            <button className="btn" onClick={rescoreAll}>すべて採点し直す</button>
+            <button className="btn primary" onClick={() => startScoring("pending")} disabled={paused}>未採点をすべて採点</button>
+            <button className="btn" onClick={() => startScoring("errors")} disabled={paused || t.errors === 0}>失敗したものを再試行</button>
+            <button className="btn" onClick={rescoreAll} disabled={paused}>すべて採点し直す</button>
+            <button className="btn danger" onClick={() => cancel("all")} disabled={!inProgress}>待ち・採点中をすべて取り消す</button>
           </div>
         </div>
         <div className="bar big"><div style={{ width: `${percent}%` }} /></div>
@@ -39,13 +47,32 @@ export function ScoreTab({ state, run, onOpenAlbum }: { state: AdminState; run: 
       </section>
 
       {state.teams.map((team) => (
-        <TeamSection key={team.id} team={team} onOpenAlbum={onOpenAlbum} onRescore={rescoreOne} />
+        <TeamSection
+          key={team.id}
+          team={team}
+          prompts={state.prompts}
+          paused={paused}
+          onOpenAlbum={onOpenAlbum}
+          onRescore={rescoreOne}
+          onCancel={(id) => cancel([id])}
+          onSetPrompt={setPrompt}
+        />
       ))}
     </div>
   );
 }
 
-function TeamSection({ team, onOpenAlbum, onRescore }: { team: Team; onOpenAlbum: (id: number) => void; onRescore: (id: number) => void }) {
+interface TeamSectionProps {
+  team: Team;
+  prompts: Prompt[];
+  paused: boolean;
+  onOpenAlbum: (id: number) => void;
+  onRescore: (id: number) => void;
+  onCancel: (id: number) => void;
+  onSetPrompt: (albumId: number, promptId: number | null) => void;
+}
+
+function TeamSection({ team, prompts, paused, onOpenAlbum, onRescore, onCancel, onSetPrompt }: TeamSectionProps) {
   const scored = team.albums.filter((a) => a.score.status === "done" && a.score.total !== null);
   const average = scored.length ? (scored.reduce((sum, a) => sum + a.score.total!, 0) / scored.length).toFixed(1) : "—";
 
@@ -62,7 +89,16 @@ function TeamSection({ team, onOpenAlbum, onRescore }: { team: Team; onOpenAlbum
       <table className="albums">
         <tbody>
           {team.albums.map((album) => (
-            <AlbumRow key={album.id} album={album} onOpen={() => onOpenAlbum(album.id)} onRescore={() => onRescore(album.id)} />
+            <AlbumRow
+              key={album.id}
+              album={album}
+              prompts={prompts}
+              paused={paused}
+              onOpen={() => onOpenAlbum(album.id)}
+              onRescore={() => onRescore(album.id)}
+              onCancel={() => onCancel(album.id)}
+              onSetPrompt={(promptId) => onSetPrompt(album.id, promptId)}
+            />
           ))}
         </tbody>
       </table>
@@ -70,9 +106,20 @@ function TeamSection({ team, onOpenAlbum, onRescore }: { team: Team; onOpenAlbum
   );
 }
 
-function AlbumRow({ album, onOpen, onRescore }: { album: Album; onOpen: () => void; onRescore: () => void }) {
+interface AlbumRowProps {
+  album: Album;
+  prompts: Prompt[];
+  paused: boolean;
+  onOpen: () => void;
+  onRescore: () => void;
+  onCancel: () => void;
+  onSetPrompt: (promptId: number | null) => void;
+}
+
+function AlbumRow({ album, prompts, paused, onOpen, onRescore, onCancel, onSetPrompt }: AlbumRowProps) {
   const s = album.score;
-  const canScore = album.status === "ready" && (s.status === "idle" || s.status === "done" || s.status === "error");
+  const canScore = !paused && album.status === "ready" && (s.status === "idle" || s.status === "done" || s.status === "error");
+  const canCancel = s.status === "queued" || s.status === "running";
 
   return (
     <tr>
@@ -82,6 +129,7 @@ function AlbumRow({ album, onOpen, onRescore }: { album: Album; onOpen: () => vo
       <td>
         <div>{album.label}</div>
         <div className="muted small">{album.frameCount}場面</div>
+        {prompts.length > 0 && <PromptSelect prompts={prompts} value={album.promptId} onChange={onSetPrompt} />}
       </td>
       <td><StatusPill album={album} /></td>
       <td className="score-cell">
@@ -89,6 +137,7 @@ function AlbumRow({ album, onOpen, onRescore }: { album: Album; onOpen: () => vo
           <>
             <b className="total">{s.total}</b>
             <span className="muted small"> 伝{s.transfer}・絵{s.drawing}・変{s.fun}</span>
+            {s.difficulty !== null && <div className="muted small">お題の難しさ <Stars value={s.difficulty} /></div>}
           </>
         )}
       </td>
@@ -98,6 +147,7 @@ function AlbumRow({ album, onOpen, onRescore }: { album: Album; onOpen: () => vo
       <td className="actions">
         <button className="btn small" onClick={onOpen}>詳細・修正</button>
         {canScore && <button className="btn small" onClick={onRescore}>{s.status === "idle" ? "採点" : "再採点"}</button>}
+        {canCancel && <button className="btn small danger" onClick={onCancel}>取り消す</button>}
       </td>
     </tr>
   );

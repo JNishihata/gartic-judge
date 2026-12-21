@@ -5,6 +5,7 @@ import { config } from "../config.ts";
 import { findTeamByToken, type TeamRecord } from "../db/teams.ts";
 import * as uploadsDb from "../db/uploads.ts";
 import * as albumsDb from "../db/albums.ts";
+import * as promptsDb from "../db/prompts.ts";
 import { completeAlbumIfReady, deleteAlbum } from "../albums/service.ts";
 import { frameFilePath, uploadFilePath } from "../albums/files.ts";
 import { numberParam, readJson, sendFile } from "../http.ts";
@@ -30,7 +31,10 @@ uploadRoutes.get("/:token/state", (c) => {
   const state: UploadTeamState = {
     letter: team.letter,
     accepting: team.accepting,
-    albums: albumsDb.listAlbums(team.id).map(({ id, label, status, error, frameCount, createdAt }) => ({ id, label, status, error, frameCount, createdAt })),
+    prompts: promptsDb.listPrompts(),
+    albums: albumsDb
+      .listAlbums(team.id)
+      .map(({ id, label, status, error, frameCount, promptId, createdAt }) => ({ id, label, status, error, frameCount, promptId, createdAt })),
   };
   return c.json(state);
 });
@@ -107,6 +111,17 @@ uploadRoutes.delete("/:token/albums/:id", async (c) => {
   const album = albumsDb.getAlbum(numberParam(c, "id"));
   if (!album || album.teamId !== team.id) return c.json({ error: "見つかりません" }, 404);
   await deleteAlbum(album.id);
+  return c.json({ ok: true });
+});
+
+uploadRoutes.put("/:token/albums/:id/prompt", async (c) => {
+  const team = c.get("team");
+  if (!team.accepting) return c.json({ error: CLOSED_MESSAGE }, 403);
+  const album = albumsDb.getAlbum(numberParam(c, "id"));
+  if (!album || album.teamId !== team.id) return c.json({ error: "見つかりません" }, 404);
+  const promptId = promptsDb.parsePromptId((await readJson(c)).promptId);
+  if (promptId === undefined) return c.json({ error: "お題が見つかりません" }, 400);
+  albumsDb.setAlbumPrompt(album.id, promptId);
   return c.json({ ok: true });
 });
 

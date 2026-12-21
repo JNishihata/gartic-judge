@@ -1,4 +1,4 @@
-import type { Album, RankedTeam, Ranking, Team } from "../shared/types.ts";
+import type { Album, Prompt, PromptReview, RankedTeam, Ranking, Team } from "../shared/types.ts";
 
 const isScored = (a: Album) => a.score.status === "done" && a.score.total !== null;
 
@@ -10,7 +10,7 @@ function compareTotals(a: number[], b: number[]): number {
   return 0;
 }
 
-export function computeRanking(teams: Team[], prizeText: string): Ranking {
+export function computeRanking(teams: Team[], prompts: Prompt[], prizeText: string): Ranking {
   const candidates: Omit<RankedTeam, "rank">[] = [];
   const unscoredTeams: Ranking["unscoredTeams"] = [];
 
@@ -35,5 +35,16 @@ export function computeRanking(teams: Team[], prizeText: string): Ranking {
     ranked.push({ ...team, rank: tied ? prev.rank : i + 1 });
   });
 
-  return { teams: ranked, unscoredTeams, prizeText, generatedAt: new Date().toISOString() };
+  return { teams: ranked, promptReviews: buildPromptReviews(teams, prompts), unscoredTeams, prizeText, generatedAt: new Date().toISOString() };
+}
+
+function buildPromptReviews(teams: Team[], prompts: Prompt[]): PromptReview[] {
+  const reviews: PromptReview[] = [];
+  for (const prompt of prompts) {
+    const entries = teams.flatMap((team) =>
+      team.albums.filter((a) => a.promptId === prompt.id && isScored(a)).map((album) => ({ letter: team.letter, album })),
+    );
+    if (entries.length > 0) reviews.push({ prompt, entries });
+  }
+  return reviews;
 }

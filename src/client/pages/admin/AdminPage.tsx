@@ -48,6 +48,7 @@ export function AdminPage({ authMode }: { authMode: AuthMode }) {
   return (
     <div className="admin">
       <Header state={state} authMode={authMode} run={run} />
+      {state.scoringPaused && <PausedBanner run={run} />}
       {error && <div className="notice err">{error}</div>}
 
       <nav className="tabs">
@@ -98,9 +99,27 @@ function Header({ state, authMode, run }: { state: AdminState; authMode: AuthMod
         </span>
       </div>
       <div className="head-links">
+        {!state.scoringPaused && (
+          <button className="btn emergency" onClick={() => run(() => api("/api/admin/scoring/pause", { method: "POST" }))}>
+            ⏹ 採点を緊急停止
+          </button>
+        )}
         <a className="btn" href="/present" target="_blank" rel="noreferrer">発表モードを開く</a>
         {authMode === "password" && <button className="btn" onClick={logout}>ログアウト</button>}
       </div>
     </header>
+  );
+}
+
+function PausedBanner({ run }: { run: RunAction }) {
+  return (
+    <div className="notice err row spread">
+      <span>
+        <b>採点を緊急停止中です。</b>待ち・採点中だったものは取り消しました。再開するまで新しい採点は始まりません。
+      </span>
+      <button className="btn primary" onClick={() => run(() => api("/api/admin/scoring/resume", { method: "POST" }))}>
+        採点を再開できるようにする
+      </button>
+    </div>
   );
 }
