@@ -50,6 +50,7 @@ export interface Album {
   frameCount: number;
   imagesDeleted: boolean;
   promptId: number | null;
+  needsRescore: boolean;
   createdAt: string;
   score: Score;
 }
@@ -102,9 +103,14 @@ export interface RankedTeam {
   totals: number[];
 }
 
+export interface AlbumEntry {
+  letter: string;
+  album: Album;
+}
+
 export interface PromptReview {
   prompt: Prompt;
-  entries: { letter: string; album: Album }[];
+  entries: AlbumEntry[];
 }
 
 export interface Ranking {

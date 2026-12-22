@@ -81,6 +81,7 @@ CREATE TABLE IF NOT EXISTS scores (
   best_frame    INTEGER,
   best_moment   TEXT,
   first_prompt  TEXT,
+  scored_prompt TEXT,
   final_answer  TEXT,
   source        TEXT,
   model         TEXT,
@@ -100,6 +101,14 @@ if (!albumColumns.some((c) => c.name === "prompt_id")) {
 const scoreColumns = db.prepare("PRAGMA table_info(scores)").all() as { name: string }[];
 if (!scoreColumns.some((c) => c.name === "difficulty")) {
   db.exec("ALTER TABLE scores ADD COLUMN difficulty INTEGER");
+}
+if (!scoreColumns.some((c) => c.name === "scored_prompt")) {
+  db.exec(`
+    ALTER TABLE scores ADD COLUMN scored_prompt TEXT;
+    UPDATE scores SET scored_prompt = (
+      SELECT prompts.text FROM albums JOIN prompts ON prompts.id = albums.prompt_id WHERE albums.id = scores.album_id
+    );
+  `);
 }
 
 export function queryOne<T>(sql: string, ...params: SQLInputValue[]): T | undefined {
