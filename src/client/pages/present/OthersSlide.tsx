@@ -1,14 +1,16 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { adminFrameUrl } from "../../api.ts";
-import type { RankedTeam } from "../../../shared/types.ts";
+import type { AlbumEntry, RankedTeam } from "../../../shared/types.ts";
 import { RollingNumber } from "./RollingNumber.tsx";
+import { PageNumber } from "./PageNumber.tsx";
+import type { Page } from "./slides.ts";
 import { frameTransitionName } from "./transition.ts";
 
 const SCORE_START_MS = 900;
 
 export const shortLabel = (label: string) => label.replace(/（.*）$/, "");
 
-export function OthersSlide({ teams }: { teams: RankedTeam[] }) {
+export function OthersSlide({ teams, entries, page }: { teams: RankedTeam[]; entries: AlbumEntry[]; page: Page }) {
   const [scoresShown, setScoresShown] = useState(false);
 
   useEffect(() => {
@@ -16,13 +18,12 @@ export function OthersSlide({ teams }: { teams: RankedTeam[] }) {
     return () => clearTimeout(id);
   }, []);
 
-  const entries = teams.flatMap((team) => team.others.map((album) => ({ letter: team.letter, album })));
-  const columns = Math.min(entries.length, 3);
+  const columns = entries.length;
 
   return (
     <div className="p-review p-others">
       <div className="p-kicker">{teams.map((t) => `チーム${t.letter}`).join("・")}の</div>
-      <h1 className="p-review-title">ほかのアルバム</h1>
+      <h1 className="p-review-title">ほかのアルバム<PageNumber page={page} /></h1>
       <div className="p-review-grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
         {entries.map(({ letter, album }, i) => {
           const frame = album.score.bestFrame ?? 1;

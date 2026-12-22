@@ -23,6 +23,7 @@ function sleep(ms: number, signal: AbortSignal) {
 }
 
 export async function scoreWithMock(albumId: number, failRate: number, signal: AbortSignal) {
+  const promptText = promptTextOf(albumId);
   await sleep(800 + Math.random() * 2200, signal);
   signal.throwIfAborted();
   if (Math.random() < failRate) throw new Error("（テスト）わざと失敗させました。再試行してください。");
@@ -39,8 +40,9 @@ export async function scoreWithMock(albumId: number, failRate: number, signal: A
     comment: COMMENTS[Math.floor(random() * COMMENTS.length)],
     bestFrame,
     bestMoment: `場面${bestFrame}の大胆な解釈`,
-    firstPrompt: promptTextOf(albumId) ?? "",
+    firstPrompt: promptText ?? "",
     finalAnswer: FINAL_ANSWERS[Math.floor(random() * FINAL_ANSWERS.length)],
+    scoredPrompt: promptText,
     source: "mock",
     model: "mock",
     edited: false,

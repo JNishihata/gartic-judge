@@ -269,9 +269,10 @@ table.albums tr:first-child td { border-top: none; }
 
 .p-review { width: 100%; display: grid; gap: 1.5vh; justify-items: center; text-align: center; }
 .p-review-title { margin: 0 0 2vh; font-size: 3em; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
+.p-page { margin-left: 0.6em; font-size: 0.45em; color: var(--p-ink-2); vertical-align: middle; }
 .p-review-grid { display: grid; gap: 2vw; width: 100%; }
 .p-review-card { display: grid; gap: 0.4em; justify-items: center; animation: revealIn 0.8s var(--d, 0s) var(--ease-out) both; }
-.p-review-img { width: 100%; height: 28vh; object-fit: contain; background: #1d1d1f; border-radius: var(--radius-lg); }
+.p-review-img { width: 100%; max-width: 41vh; height: 28vh; object-fit: contain; background: #1d1d1f; border-radius: var(--radius-lg); }
 .p-review-team { font-size: 1.3em; font-weight: 600; margin-top: 0.3em; }
 .p-review-answer { font-size: 1.15em; line-height: 1.35; }
 .p-review-score { color: var(--p-ink-2); }

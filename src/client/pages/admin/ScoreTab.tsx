@@ -14,7 +14,9 @@ export function ScoreTab({ state, run, onOpenAlbum }: { state: AdminState; run: 
   const rescoreAll = () => {
     if (confirm("手で直したもの以外をすべて採点し直しますか？（API料金がかかります）")) startScoring("all");
   };
-  const rescoreOne = (albumId: number) => run(() => api("/api/admin/score", { method: "POST", json: { mode: "ids", ids: [albumId] } }));
+  const rescore = (ids: number[]) => run(() => api("/api/admin/score", { method: "POST", json: { mode: "ids", ids } }));
+  const outdated = state.teams.flatMap((team) => team.albums).filter((a) => a.needsRescore);
+  const outdatedByAi = outdated.filter((a) => !a.score.edited).map((a) => a.id);
   const cancel = (ids: number[] | "all") => run(() => api("/api/admin/score/cancel", { method: "POST", json: { ids } }));
   const setPrompt = (albumId: number, promptId: number | null) =>
     run(() => api(`/api/admin/albums/${albumId}/prompt`, { method: "PUT", json: { promptId } }));
@@ -39,6 +41,17 @@ export function ScoreTab({ state, run, onOpenAlbum }: { state: AdminState; run: 
           {t.processing > 0 && ` ・場面の取り出し中 ${t.processing}`}
           {t.running + t.queued > 0 && ` ・採点中 ${t.running}・待ち ${t.queued}`}
         </div>
+        {outdated.length > 0 && (
+          <div className="notice row spread">
+            <span>
+              採点した後でお題が変わったアルバムが{outdated.length}件あります。点数は前のお題のままです。
+              {outdatedByAi.length < outdated.length && "手で直したアルバムは、「再採点」か「詳細・修正」で1件ずつ確認してください。"}
+            </span>
+            {outdatedByAi.length > 0 && (
+              <button className="btn" onClick={() => rescore(outdatedByAi)} disabled={paused}>{outdatedByAi.length}件を採点し直す</button>
+            )}
+          </div>
+        )}
         {state.settings.scorer === "claude" && !state.hasApiKey && (
           <div className="notice err">
             ANTHROPIC_API_KEY が設定されていません。設定タブでテスト採点に切り替えるか、各アルバムの「詳細・修正」から手で点数を入れてください。
@@ -53,7 +66,7 @@ export function ScoreTab({ state, run, onOpenAlbum }: { state: AdminState; run: 
           prompts={state.prompts}
           paused={paused}
           onOpenAlbum={onOpenAlbum}
-          onRescore={rescoreOne}
+          onRescore={(id) => rescore([id])}
           onCancel={(id) => cancel([id])}
           onSetPrompt={setPrompt}
         />
@@ -131,7 +144,10 @@ function AlbumRow({ album, prompts, paused, onOpen, onRescore, onCancel, onSetPr
         <div className="muted small">{album.frameCount}場面</div>
         {prompts.length > 0 && <PromptSelect prompts={prompts} value={album.promptId} onChange={onSetPrompt} />}
       </td>
-      <td><StatusPill album={album} /></td>
+      <td>
+        <StatusPill album={album} />
+        {album.needsRescore && <div className="pill warn">お題が変わりました</div>}
+      </td>
       <td className="score-cell">
         {s.total === null ? "—" : (
           <>

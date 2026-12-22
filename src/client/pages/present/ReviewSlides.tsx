@@ -1,6 +1,8 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { adminFrameUrl } from "../../api.ts";
 import { MAX_POINTS, type Album, type PromptReview } from "../../../shared/types.ts";
+import { PageNumber } from "./PageNumber.tsx";
+import type { Page } from "./slides.ts";
 import { RollingNumber } from "./RollingNumber.tsx";
 
 const SCORE_START_MS = 900;
@@ -20,7 +22,7 @@ function lastDrawingFrame(album: Album) {
   return album.frameCount % 2 === 0 ? album.frameCount : album.frameCount - 1;
 }
 
-export function ReviewSlide({ review }: { review: PromptReview }) {
+export function ReviewSlide({ review, page }: { review: PromptReview; page: Page }) {
   const [scoresShown, setScoresShown] = useState(false);
 
   useEffect(() => {
@@ -28,12 +30,12 @@ export function ReviewSlide({ review }: { review: PromptReview }) {
     return () => clearTimeout(id);
   }, []);
 
-  const columns = Math.min(review.entries.length, 4);
+  const columns = review.entries.length;
 
   return (
     <div className="p-review">
       <div className="p-kicker">ラウンド{review.prompt.round}のお題</div>
-      <h1 className="p-review-title">「{review.prompt.text}」</h1>
+      <h1 className="p-review-title">「{review.prompt.text}」<PageNumber page={page} /></h1>
       <div className="p-review-grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
         {review.entries.map(({ letter, album }, i) => (
           <div key={album.id} className="p-review-card" style={{ "--d": `${0.3 + i * 0.15}s` } as CSSProperties}>

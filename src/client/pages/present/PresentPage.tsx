@@ -99,9 +99,9 @@ export function PresentPage() {
       <div className="p-slide" key={index}>
         {slide.kind === "title" && <TitleSlide teamCount={ranking.teams.length} />}
         {slide.kind === "reviewTitle" && <ReviewTitleSlide count={ranking.promptReviews.length} />}
-        {slide.kind === "review" && <ReviewSlide review={slide.review} />}
+        {slide.kind === "review" && <ReviewSlide review={slide.review} page={slide.page} />}
         {slide.kind === "rank" && <RankSlide teams={slide.teams} allTeams={ranking.teams} skipCount={skipCount} onRevealDone={markRevealed} />}
-        {slide.kind === "others" && <OthersSlide teams={slide.teams} />}
+        {slide.kind === "others" && <OthersSlide teams={slide.teams} entries={slide.entries} page={slide.page} />}
         {slide.kind === "drumroll" && <DrumrollSlide prizeText={ranking.prizeText} />}
         {slide.kind === "winner" && <WinnerSlide teams={slide.teams} allTeams={ranking.teams} prizeText={ranking.prizeText} skipCount={skipCount} onRevealDone={markRevealed} />}
         {slide.kind === "summary" && <SummarySlide ranking={ranking} />}
@@ -124,7 +124,7 @@ function galleryFor(slide: Slide | undefined): { title: string; albums: GalleryA
   if (slide.kind === "others") {
     return {
       title: `${names} のほかのアルバム`,
-      albums: teams.flatMap((t) => t.others.map((album) => ({ prefix: `${teamPrefix(t.letter)}${shortLabel(album.label)} `, album }))),
+      albums: slide.entries.map(({ letter, album }) => ({ prefix: `${teamPrefix(letter)}${shortLabel(album.label)} `, album })),
     };
   }
   return {

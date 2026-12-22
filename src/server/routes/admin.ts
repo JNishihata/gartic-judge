@@ -176,6 +176,7 @@ adminRoutes.put("/albums/:id/score", async (c) => {
     bestMoment: text("bestMoment", current.bestMoment, 200),
     firstPrompt: text("firstPrompt", current.firstPrompt, 200),
     finalAnswer: text("finalAnswer", current.finalAnswer, 200),
+    scoredPrompt: promptsDb.promptTextOf(album.id),
     source: current.source === "ai" || current.source === "mock" ? current.source : "manual",
     model: current.model,
     edited: true,

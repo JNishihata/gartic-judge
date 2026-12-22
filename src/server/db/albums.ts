@@ -12,6 +12,7 @@ interface AlbumRow {
   frame_count: number;
   images_deleted: number;
   prompt_id: number | null;
+  prompt_text: string | null;
   created_at: string;
 }
 
@@ -27,6 +28,7 @@ interface ScoreRow {
   best_frame: number | null;
   best_moment: string | null;
   first_prompt: string | null;
+  scored_prompt: string | null;
   final_answer: string | null;
   source: ScoreSource | null;
   model: string | null;
@@ -67,6 +69,14 @@ function toScore(r: ScoreRow | undefined): Score {
   };
 }
 
+const SELECT_ALBUMS = "SELECT albums.*, prompts.text AS prompt_text FROM albums LEFT JOIN prompts ON prompts.id = albums.prompt_id";
+
+function needsRescore(a: AlbumRow, s: ScoreRow | undefined): boolean {
+  if (!s || s.status !== "done" || a.images_deleted === 1) return false;
+  if (a.prompt_text === null) return s.scored_prompt !== null;
+  return a.prompt_text !== (s.scored_prompt ?? s.first_prompt);
+}
+
 function toAlbum(a: AlbumRow, s: ScoreRow | undefined): Album {
   return {
     id: a.id,
@@ -77,6 +87,7 @@ function toAlbum(a: AlbumRow, s: ScoreRow | undefined): Album {
     frameCount: a.frame_count,
     imagesDeleted: a.images_deleted === 1,
     promptId: a.prompt_id,
+    needsRescore: needsRescore(a, s),
     createdAt: a.created_at,
     score: toScore(s),
   };
@@ -85,14 +96,14 @@ function toAlbum(a: AlbumRow, s: ScoreRow | undefined): Album {
 export function listAlbums(teamId?: number): Album[] {
   const albums =
     teamId === undefined
-      ? queryAll<AlbumRow>("SELECT * FROM albums ORDER BY team_id, id")
-      : queryAll<AlbumRow>("SELECT * FROM albums WHERE team_id = ? ORDER BY id", teamId);
+      ? queryAll<AlbumRow>(`${SELECT_ALBUMS} ORDER BY albums.team_id, albums.id`)
+      : queryAll<AlbumRow>(`${SELECT_ALBUMS} WHERE albums.team_id = ? ORDER BY albums.id`, teamId);
   const scores = new Map(queryAll<ScoreRow>("SELECT * FROM scores").map((s) => [s.album_id, s]));
   return albums.map((a) => toAlbum(a, scores.get(a.id)));
 }
 
 export function getAlbum(id: number): Album | undefined {
-  const a = queryOne<AlbumRow>("SELECT * FROM albums WHERE id = ?", id);
+  const a = queryOne<AlbumRow>(`${SELECT_ALBUMS} WHERE albums.id = ?`, id);
   if (!a) return undefined;
   return toAlbum(a, queryOne<ScoreRow>("SELECT * FROM scores WHERE album_id = ?", id));
 }
@@ -185,6 +196,7 @@ export interface ScoreInput {
   bestMoment: string;
   firstPrompt: string;
   finalAnswer: string;
+  scoredPrompt: string | null;
   source: ScoreSource;
   model: string | null;
   edited: boolean;
@@ -200,11 +212,11 @@ export function saveScore(albumId: number, s: ScoreInput) {
   execute(
     `UPDATE scores SET
        status = 'done', transfer = ?, drawing = ?, fun = ?, total = ?, difficulty = ?,
-       comment = ?, best_frame = ?, best_moment = ?, first_prompt = ?, final_answer = ?,
+       comment = ?, best_frame = ?, best_moment = ?, first_prompt = ?, final_answer = ?, scored_prompt = ?,
        source = ?, model = ?, error = NULL, edited = ?, input_tokens = ?, output_tokens = ?, updated_at = ?
      WHERE album_id = ?`,
     transfer, drawing, fun, transfer + drawing + fun, difficulty,
-    s.comment, s.bestFrame, s.bestMoment, s.firstPrompt, s.finalAnswer,
+    s.comment, s.bestFrame, s.bestMoment, s.firstPrompt, s.finalAnswer, s.scoredPrompt,
     s.source, s.model, toFlag(s.edited), s.inputTokens ?? null, s.outputTokens ?? null, nowIso(),
     albumId,
   );
