@@ -1,3 +1,4 @@
+import logoUrl from "../../logo.svg";
 import { useState } from "react";
 import { api, usePolling } from "../../api.ts";
 import type { AdminState, AuthMode } from "../../../shared/types.ts";
@@ -87,7 +88,10 @@ function Header({ state, authMode, run }: { state: AdminState; authMode: AuthMod
 
   return (
     <header className="admin-head">
-      <h1>ガーティックフォン AI採点</h1>
+      <h1 className="brand">
+        <img src={logoUrl} alt="" />
+        ガーティックフォン AI採点
+      </h1>
       <div className="head-stats">
         <span>アルバム {t.albums}</span>
         <span>採点済み {t.scored}/{t.ready}</span>
