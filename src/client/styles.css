@@ -161,6 +161,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   border-bottom: 1px solid var(--separator);
 }
 .admin-head h1 { font-size: 1.3333rem; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand img { width: 36px; height: 36px; flex: none; }
 .head-stats { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 0.8667rem; color: var(--ink-2); }
 .head-links { display: flex; gap: 8px; }
 
@@ -255,6 +257,7 @@ table.albums tr:first-child td { border-top: none; }
 .p-slide { position: absolute; inset: 0; display: grid; place-items: center; padding: 3vh 4vw 6vh; animation: fadeUp 0.6s var(--ease-out) both; }
 @keyframes fadeUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
 .p-center { text-align: center; display: grid; gap: 2.5vh; justify-items: center; }
+.p-logo { width: 22vh; height: 22vh; }
 .p-kicker { font-size: 1.3em; color: var(--p-ink-2); font-weight: 600; }
 .p-title { font-size: 4.4em; font-weight: 600; line-height: 1.05; letter-spacing: -0.015em; }
 .p-title.small { font-size: 3em; }

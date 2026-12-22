@@ -1,3 +1,4 @@
+import logoUrl from "../../logo.svg";
 import type { CSSProperties } from "react";
 import { MAX_POINTS, type RankedTeam, type Ranking } from "../../../shared/types.ts";
 import { Confetti } from "./Confetti.tsx";
@@ -10,6 +11,7 @@ import { wasTieBroken } from "./slides.ts";
 export function TitleSlide({ teamCount }: { teamCount: number }) {
   return (
     <div className="p-center">
+      <img className="p-logo" src={logoUrl} alt="" />
       <div className="p-kicker">ガーティックフォン チーム対抗戦</div>
       <h1 className="p-title">AI採点 結果発表</h1>
       <div className="p-sub">全{teamCount}チーム ／ 下位から発表します</div>
