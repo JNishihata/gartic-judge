@@ -9,7 +9,7 @@ export const config = {
   clientDir: path.resolve(env.CLIENT_DIR ?? "./dist/client"),
 
   anthropicApiKey: env.ANTHROPIC_API_KEY ?? "",
-  defaultModel: env.CLAUDE_MODEL ?? "claude-sonnet-5-5",
+  defaultModel: env.CLAUDE_MODEL ?? "claude-sonnet-5-6",
 
   cfAccessTeamDomain: (env.CF_ACCESS_TEAM_DOMAIN ?? "").replace(/^https?:\/\//, "").replace(/\/$/, ""),
   cfAccessAud: env.CF_ACCESS_AUD ?? "",

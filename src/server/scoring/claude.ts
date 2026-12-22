@@ -26,7 +26,15 @@ const ResultSchema = z.object({
   comment: z.string(),
 });
 
-const MODELS_WITH_FALLBACK = new Set(["claude-sonnet-5-5", "claude-opus-5-5", "claude-opus-5", "claude-fable-5-1", "claude-fable-5-2"]);
+const MODELS_WITH_FALLBACK = new Set([
+  "claude-sonnet-5-6",
+  "claude-sonnet-5-5",
+  "claude-opus-5-6",
+  "claude-opus-5-5",
+  "claude-opus-5",
+  "claude-fable-5-2",
+  "claude-fable-5-1",
+]);
 
 let client: Anthropic | null = null;
 function getClient() {
@@ -55,6 +63,7 @@ export async function scoreWithClaude(albumId: number, model: string, effort: Ef
     bestMoment: result.best_moment.trim(),
     firstPrompt: promptText ?? result.first_prompt.trim(),
     finalAnswer: result.final_answer.trim(),
+    scoredPrompt: promptText,
     source: "ai",
     model: response.model,
     edited: false,
